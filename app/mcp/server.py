@@ -215,7 +215,7 @@ mcp_app = mcp.streamable_http_app(
     streamable_http_path="/",
     json_response=True,
     stateless_http=True,
-    security_settings=TransportSecuritySettings(
+    transport_security=TransportSecuritySettings(
         enable_dns_rebinding_protection=True,
         allowed_hosts=[
             "twiggy-genie-backend-6dbt.onrender.com",
