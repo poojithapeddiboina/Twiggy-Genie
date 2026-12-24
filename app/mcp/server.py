@@ -11,6 +11,7 @@ from app.database import SessionLocal
 from app.models import User
 from app.schemas import AddCartIn
 from app.routers import commerce as commerce_api
+from mcp.server.transport_security import TransportSecuritySettings
 
 
 mcp = MCPServer(
@@ -209,8 +210,20 @@ def cancel_order(
     }
 
 
+
+
 mcp_app = mcp.streamable_http_app(
     streamable_http_path="/",
     json_response=True,
     stateless_http=True,
+    security_settings=TransportSecuritySettings(
+        enable_dns_rebinding_protection=True,
+        allowed_hosts=[
+            "twiggy-genie-backend-6dbt.onrender.com",
+        ],
+        allowed_origins=[
+            "https://twiggy-genie-ten-phi.vercel.app",
+            "https://twiggy-genie-8r2mjzxgs-twiggy-genie13.vercel.app",
+        ],
+    ),
 )
