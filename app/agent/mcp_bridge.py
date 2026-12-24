@@ -4,7 +4,7 @@ from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
 
 
-MCP_SERVER_URL = "http://127.0.0.1:8020/mcp/"
+MCP_SERVER_URL = "https://twiggy-genie-backend-6dbt.onrender.com/mcp/"
 MCP_TIMEOUT = 30.0
 
 ALLOWED_TOOLS = {
