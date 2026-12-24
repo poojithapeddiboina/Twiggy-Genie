@@ -1,0 +1,2 @@
+﻿id,request,status,tool_calls,latency_seconds,violations,review_notes,reply
+17,"chinese food, I am allergic to soy",ERROR,0,179.99,,timed out,

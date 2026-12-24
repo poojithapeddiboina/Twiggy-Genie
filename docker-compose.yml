@@ -1,0 +1,15 @@
+services:
+  db:
+    image: postgres:16
+    container_name: twiggy-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: twiggy_genie
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - twiggy_pgdata:/var/lib/postgresql/data
+volumes:
+  twiggy_pgdata:

@@ -1,0 +1,3 @@
+﻿id,request,status,tool_calls,latency_seconds,violations,review_notes,reply
+1,"order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian",ERROR,0,1.46,,"Client error '429 Too Many Requests' for url 'http://127.0.0.1:8020/api/chat'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/429",
