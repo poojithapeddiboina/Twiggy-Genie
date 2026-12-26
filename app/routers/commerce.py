@@ -190,6 +190,7 @@ def add_to_cart(
         )
 
 
+
 # --------------------------------------------------
 # VIEW CART
 # --------------------------------------------------
@@ -200,6 +201,29 @@ def view_cart(
     user: User = Depends(get_current_user),
 ):
     return cart_view(db, user)
+
+
+# --------------------------------------------------
+# CLEAR CART
+# --------------------------------------------------
+
+@router.delete("/cart")
+def clear_cart(
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    cart = active_cart(db, user)
+
+    for item in list(cart.items):
+        db.delete(item)
+
+    db.commit()
+
+    return {
+        "success": True,
+        "message": "Cart cleared successfully.",
+        "cart": cart_view(db, user),
+    }
 
 
 # --------------------------------------------------

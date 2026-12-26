@@ -42,8 +42,6 @@ function App() {
   const [completedOrder, setCompletedOrder] = useState(null);
 
   // Create demo user and get authentication token.
-  // Budget is temporarily set to Rs. 5,000 for testing
-  // the additional confirmation feature.
   useEffect(() => {
     const createDemoUser = async () => {
       try {
@@ -178,21 +176,95 @@ function App() {
     return null;
   };
 
+  // Compare preview items with the current cart.
+  const isSameCart = (previewItems, currentItems) => {
+    if (!Array.isArray(previewItems) || !Array.isArray(currentItems)) {
+      return false;
+    }
+
+    if (previewItems.length !== currentItems.length) {
+      return false;
+    }
+
+    return previewItems.every((previewItem) => {
+      const currentItem = currentItems.find(
+        (item) => item.dish_id === previewItem.dish_id
+      );
+
+      return (
+        currentItem &&
+        Number(currentItem.quantity) === Number(previewItem.quantity) &&
+        Number(currentItem.unit_price) === Number(previewItem.unit_price)
+      );
+    });
+  };
+
   // Synchronize cart and preview from MCP tool results.
   const updateCartFromResults = (results) => {
     if (!Array.isArray(results)) return;
 
     console.log("MCP TOOL RESULTS:", results);
 
+    // Detect successful cart mutations.
+    const successfulMutation = results.some((entry) => {
+      const toolName = entry.name || entry.tool;
+      const toolResult = entry.result || entry;
+
+      return (
+        ["add_to_cart", "clear_cart"].includes(toolName) &&
+        toolResult.is_error !== true
+      );
+    });
+
+    // Clear old preview whenever the cart changes.
+    if (successfulMutation) {
+      console.log("CLEARING OLD ORDER PREVIEW");
+      setOrderPreview(null);
+    }
+
+    // Detect successful clear_cart operation.
+    const cartWasCleared = results.some((entry) => {
+      const toolName = entry.name || entry.tool;
+      const toolResult = entry.result || entry;
+
+      return (
+        toolName === "clear_cart" &&
+        toolResult.is_error !== true
+      );
+    });
+
+    // Immediately clear frontend cart.
+    if (cartWasCleared) {
+      console.log("CART CLEARED - UPDATING FRONTEND");
+
+      setCart({
+        items: [],
+        total: 0
+      });
+
+      setOrderPreview(null);
+    }
+
+    // Process individual MCP tool results.
     for (const entry of results) {
       const toolName = entry.name || entry.tool;
       const toolResult = entry.result || entry;
 
-      if (toolResult.is_error) {
+      console.log("CHECKING TOOL:", toolName);
+      console.log("TOOL ERROR:", toolResult.is_error);
+
+      // Ignore failed tool operations.
+      if (toolResult.is_error === true) {
         console.error("MCP tool error:", toolResult);
         continue;
       }
 
+      // Do not process clear_cart as a cart response.
+      if (toolName === "clear_cart") {
+        continue;
+      }
+
+      // Update cart from cart-related tools.
       if (
         ["view_cart", "add_to_cart", "preview_order"].includes(toolName)
       ) {
@@ -203,13 +275,23 @@ function App() {
         );
 
         if (parsedCart) {
-          setCart({
+          const updatedCart = {
             items: parsedCart.items,
             total: Number(parsedCart.total || 0)
-          });
+          };
+
+          setCart(updatedCart);
+
+          console.log("CART UPDATED:", updatedCart);
+
+          if (updatedCart.items.length === 0) {
+            console.log("CART EMPTY - CLEARING PREVIEW");
+            setOrderPreview(null);
+          }
         }
       }
 
+      // Only a fresh preview_order result can create a preview.
       if (toolName === "preview_order") {
         const preview = findPreview(
           toolResult.content ||
@@ -221,28 +303,31 @@ function App() {
           const previewTotal = Number(
             preview.total ??
             preview.cart?.total ??
-            cart.total ??
             0
           );
 
-          setOrderPreview({
+          const newPreview = {
             confirmation_id: preview.confirmation_id,
             total: previewTotal,
             items:
               preview.items ||
               preview.cart?.items ||
-              cart.items,
+              [],
             requires_additional_confirmation:
               preview.requires_additional_confirmation ??
               previewTotal > 2000,
             expires_in_seconds: preview.expires_in_seconds || 600
-          });
+          };
 
-          console.log("ORDER PREVIEW FOUND");
+          setOrderPreview(newPreview);
+
+          console.log("FRESH ORDER PREVIEW CREATED:", newPreview);
         } else {
           console.warn(
             "Preview response did not contain confirmation_id."
           );
+
+          setOrderPreview(null);
         }
       }
     }
@@ -328,7 +413,6 @@ function App() {
   };
 
   // Explicitly confirm and place the order.
-  // Orders above Rs. 2,000 require an additional confirmation.
   const confirmOrder = async () => {
     if (
       !token ||
@@ -344,7 +428,6 @@ function App() {
       orderPreview.requires_additional_confirmation === true ||
       orderTotal > 2000;
 
-    // First confirmation.
     const accepted = window.confirm(
       `Your order total is Rs. ${orderTotal}.\n\n` +
       (highValueOrder
@@ -354,7 +437,6 @@ function App() {
 
     if (!accepted) return;
 
-    // Second confirmation for orders above Rs. 2,000.
     let additionalAccepted = false;
 
     if (highValueOrder) {
@@ -433,6 +515,13 @@ function App() {
   );
 
   const total = Number(cart.total || 0);
+
+  // Do not show a preview that no longer matches the cart.
+  const previewIsCurrent =
+    orderPreview &&
+    cart.items.length > 0 &&
+    isSameCart(orderPreview.items, cart.items) &&
+    Number(orderPreview.total) === Number(cart.total);
 
   return (
     <div className="app">
@@ -686,7 +775,7 @@ function App() {
           </button>
 
           {/* Order Preview Card */}
-          {orderPreview && (
+          {previewIsCurrent && (
             <div className="order-preview-card">
               <h3>
                 <CheckCircle size={18} />
@@ -716,7 +805,7 @@ function App() {
 
               <div className="cart-total">
                 <span>Order Total</span>
-                <strong>₹{orderPreview.total || total}</strong>
+                <strong>₹{orderPreview.total}</strong>
               </div>
 
               {orderPreview.requires_additional_confirmation && (

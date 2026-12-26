@@ -1,10 +1,17 @@
+
+import os
+import json
 import httpx2
 
 from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
 
 
-MCP_SERVER_URL = "https://twiggy-genie-backend-6dbt.onrender.com/mcp/"
+MCP_SERVER_URL = os.getenv(
+    "MCP_SERVER_URL",
+    "https://twiggy-genie-backend-6dbt.onrender.com/mcp/"
+)
+
 MCP_TIMEOUT = 30.0
 
 ALLOWED_TOOLS = {
@@ -12,6 +19,7 @@ ALLOWED_TOOLS = {
     "get_menu",
     "add_to_cart",
     "view_cart",
+    "clear_cart",
     "preview_order",
     "place_order",
     "track_order",
@@ -88,9 +96,33 @@ async def call_mcp_tool(
 
                 content = []
 
-                for item in result.content:
+                # Read normal text content.
+                for item in (result.content or []):
                     if hasattr(item, "text"):
                         content.append(item.text)
+
+                # Read structured content if available.
+                structured_content = getattr(
+                    result,
+                    "structuredContent",
+                    None,
+                )
+
+                if structured_content is None:
+                    structured_content = getattr(
+                        result,
+                        "structured_content",
+                        None,
+                    )
+
+                if structured_content is not None:
+                    content.append(
+                        json.dumps(
+                            structured_content,
+                            ensure_ascii=False,
+                            default=str,
+                        )
+                    )
 
                 return {
                     "tool": tool_name,

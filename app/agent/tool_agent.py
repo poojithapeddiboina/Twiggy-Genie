@@ -85,13 +85,41 @@ def get_call_key(name, arguments):
     )
 
 
-async def create_interaction(client, **kwargs):
-    """Call Gemini without blocking the event loop."""
 
-    return await asyncio.wait_for(
-        client.aio.interactions.create(**kwargs),
-        timeout=GEMINI_CALL_TIMEOUT,
-    )
+async def create_interaction(client, **kwargs):
+    """Call Gemini with retries for temporary service errors."""
+
+    max_attempts = 3
+    retryable_status_codes = {408, 429, 500, 502, 503, 504}
+
+    for attempt in range(max_attempts):
+        try:
+            return await asyncio.wait_for(
+                client.aio.interactions.create(**kwargs),
+                timeout=GEMINI_CALL_TIMEOUT,
+            )
+
+        except Exception as exc:
+            status_code = getattr(exc, "code", None)
+
+            if status_code is None:
+                response = getattr(exc, "response", None)
+                status_code = getattr(response, "status_code", None)
+
+            if (
+                status_code not in retryable_status_codes
+                or attempt == max_attempts - 1
+            ):
+                raise
+
+            wait_seconds = 2 ** attempt
+            print(
+                f"Gemini temporary error ({status_code}). "
+                f"Retrying in {wait_seconds} seconds..."
+            )
+
+            await asyncio.sleep(wait_seconds)
+
 
 
 async def chat_with_tools(user_message: str, bearer_token: str):
@@ -143,6 +171,10 @@ Diet and allergy safety:
 - Do not repeatedly search for the same rejected item.
 - Do not assume an item is safe if its ingredients are unknown.
 - Never ignore an allergy restriction to satisfy a user's food request.
+- Do not describe a dish as "safe" based only on menu allergen information.
+- If the allergen is not listed, say "not listed as containing [allergen]."
+- Clearly explain that cross-contact and incomplete ingredient information cannot be ruled out.
+- Advise the user to confirm ingredients and preparation practices with the restaurant.
 
 Tool usage:
 

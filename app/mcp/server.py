@@ -151,6 +151,14 @@ def view_cart(ctx: Context) -> Any:
 
 
 @mcp.tool()
+def clear_cart(ctx: Context) -> Any:
+    """Remove all items from the authenticated user's active cart."""
+    return run_as_user(
+        ctx,
+        lambda db, user: commerce_api.clear_cart(db, user),
+    )
+
+@mcp.tool()
 def preview_order(ctx: Context) -> Any:
     """Preview the cart and create a time-limited confirmation."""
 
