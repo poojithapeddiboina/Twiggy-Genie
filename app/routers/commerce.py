@@ -4,7 +4,7 @@ from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
-from sqlalchemy import select
+from sqlalchemy import select, exists, func
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -51,6 +51,7 @@ def search_restaurants(
     city: str | None = None,
     cuisine: str | None = None,
     min_rating: float | None = Query(default=None, ge=0, le=5),
+    vegetarian_only: bool = False,
     open_only: bool = True,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
@@ -70,6 +71,34 @@ def search_restaurants(
 
     if open_only:
         stmt = stmt.where(Restaurant.is_open.is_(True))
+
+    if vegetarian_only:
+        # Strict vegetarian restaurant:
+        # At least one dish must exist.
+        # Every dish must be explicitly labelled "veg".
+        # Egg, nonveg and unknown values are excluded.
+
+        has_menu = exists(
+            select(Dish.id).where(
+                Dish.restaurant_id == Restaurant.id
+            )
+        )
+
+        has_non_veg_or_egg = exists(
+            select(Dish.id).where(
+                Dish.restaurant_id == Restaurant.id,
+                func.lower(
+                    func.trim(
+                        func.coalesce(Dish.veg_type, "")
+                    )
+                ) != "veg",
+            )
+        )
+
+        stmt = stmt.where(
+            has_menu,
+            ~has_non_veg_or_egg,
+        )
 
     rows = db.scalars(
         stmt.order_by(Restaurant.rating.desc())
@@ -190,7 +219,6 @@ def add_to_cart(
         )
 
 
-
 # --------------------------------------------------
 # VIEW CART
 # --------------------------------------------------
@@ -244,7 +272,6 @@ def preview_order(
             detail="Cart is empty",
         )
 
-    # Recheck all items before creating confirmation.
     for item in cart.items:
         dish = db.get(Dish, item.dish_id)
 
@@ -284,7 +311,6 @@ def preview_order(
     db.add(confirmation)
     db.commit()
 
-    # Check whether additional confirmation is required.
     requires_additional_confirmation = (
         view["total"] > HIGH_VALUE_LIMIT
     )
@@ -321,14 +347,12 @@ def place_order(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    # Step 1: Require explicit user confirmation.
     if data.explicitly_confirmed is not True:
         raise HTTPException(
             status_code=403,
             detail="Explicit user confirmation is required.",
         )
 
-    # Step 2: Lock confirmation row.
     confirmation = db.scalar(
         select(OrderConfirmation)
         .where(
@@ -357,7 +381,6 @@ def place_order(
             detail="This confirmation has already been used.",
         )
 
-    # Step 3: Check confirmation expiry.
     expires_at = confirmation.expires_at
 
     if expires_at.tzinfo is None:
@@ -371,7 +394,6 @@ def place_order(
             detail="Confirmation has expired. Please preview again.",
         )
 
-    # Step 4: Lock the cart row.
     cart = db.scalar(
         select(Cart)
         .where(Cart.id == confirmation.cart_id)
@@ -388,10 +410,8 @@ def place_order(
             detail="Cart is no longer active.",
         )
 
-    # Step 5: Recalculate the current cart.
     view = cart_view(db, user)
 
-    # Step 6: Reject if cart changed after preview.
     if fingerprint(view) != confirmation.cart_fingerprint:
         raise HTTPException(
             status_code=409,
@@ -404,7 +424,6 @@ def place_order(
             detail="Cart is empty.",
         )
 
-    # Step 7: Require additional confirmation above Rs. 2,000.
     if (
         view["total"] > HIGH_VALUE_LIMIT
         and data.additional_confirmation is not True
@@ -417,7 +436,6 @@ def place_order(
             ),
         )
 
-    # Step 8: Recheck restrictions at checkout.
     for item in cart.items:
         dish = db.get(Dish, item.dish_id)
 
@@ -441,7 +459,6 @@ def place_order(
                 detail=str(exc),
             )
 
-    # Step 9: Create order only after all validations pass.
     order = Order(
         user_id=user.id,
         status="PLACED",
