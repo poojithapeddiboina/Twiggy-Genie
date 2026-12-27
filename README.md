@@ -8,13 +8,13 @@ It uses the **Model Context Protocol (MCP)** to connect AI assistants with food 
 
 ## ✨ Features
 
-- **AI Food Assistant:** Natural-language food ordering using Gemini.
-- **Restaurant Discovery:** Search restaurants by city, cuisine, and preferences.
-- **Menu Exploration:** Browse available dishes and their details.
-- **Smart Cart Management:** Add, view, and manage cart items.
+- **AI Food Assistant:** Natural-language food ordering using Google Gemini.
+- **Restaurant Discovery:** Search restaurants by city, cuisine, rating, and preferences.
+- **Menu Exploration:** Browse dishes with prices, ratings, preparation times, and allergen information.
+- **Smart Cart Management:** Add, view, and clear cart items.
 - **Order Preview:** Review order details and total price before confirmation.
-- **Secure Order Confirmation:** Requires explicit user confirmation before placing an order.
-- **Dietary Guardrails:** Supports vegetarian preferences and allergen restrictions.
+- **Secure Order Confirmation:** Orders require explicit user confirmation through the application interface.
+- **Dietary Guardrails:** Supports vegetarian preferences, Jain requirements, and allergen restrictions.
 - **Budget Awareness:** Helps users find food within their budget.
 - **Prompt Injection Protection:** Treats restaurant and menu content as untrusted data.
 - **Order Tracking:** Check order status and cancellation options.
@@ -32,18 +32,21 @@ It uses the **Model Context Protocol (MCP)** to connect AI assistants with food 
 
 ## 🔧 MCP Tools
 
-Twiggy Genie exposes eight MCP tools:
+Twiggy Genie exposes nine MCP tools:
 
 1. `search_restaurants`
 2. `get_menu`
 3. `add_to_cart`
 4. `view_cart`
-5. `preview_order`
-6. `place_order`
-7. `track_order`
-8. `cancel_order`
+5. `clear_cart`
+6. `preview_order`
+7. `place_order`
+8. `track_order`
+9. `cancel_order`
 
-MCP endpoint: `/mcp`
+**MCP endpoint:** `/mcp`
+
+Order placement and cancellation through the MCP assistant are restricted. Order placement requires the application's explicit confirmation interface.
 
 ## 🏗️ Project Structure
 
@@ -142,6 +145,8 @@ Run backend tests:
 python -m pytest tests -v
 ```
 
+**Latest test result:** 37 passed, 1 deprecation warning.
+
 Build the frontend:
 
 ```bash
@@ -155,15 +160,18 @@ Run the evaluation script:
 python scripts/evaluate_agent.py --all
 ```
 
-The evaluation script tests 40 ordering scenarios.
+The evaluation script is designed to evaluate 40 ordering scenarios.
 
 ## 🔐 Safety and Order Confirmation
 
 - User authentication is protected using JWT.
 - Dietary preferences and allergen restrictions are checked by backend guardrails.
 - Restaurant descriptions and menu data are treated as untrusted input.
-- Orders require explicit user confirmation.
+- Orders require explicit user confirmation through the application interface.
 - Orders above ₹2,000 require additional confirmation.
+- Order previews expire after 10 minutes.
+- Cart changes invalidate the previous order preview.
+- Confirmation IDs are user-specific and single-use.
 - API keys and secrets must remain in environment variables.
 
 ## 🎯 Project Goal
