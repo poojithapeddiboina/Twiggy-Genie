@@ -52,6 +52,7 @@ def search_restaurants(
     cuisine: str | None = None,
     min_rating: float | None = Query(default=None, ge=0, le=5),
     vegetarian_only: bool = False,
+    vegetarian_options: bool = False,
     open_only: bool = True,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
@@ -72,12 +73,12 @@ def search_restaurants(
     if open_only:
         stmt = stmt.where(Restaurant.is_open.is_(True))
 
-    if vegetarian_only:
-        # Strict vegetarian restaurant:
-        # At least one dish must exist.
-        # Every dish must be explicitly labelled "veg".
-        # Egg, nonveg and unknown values are excluded.
+    # STRICT VEGETARIAN:
+    # At least one dish must exist.
+    # Every dish must be explicitly labelled "veg".
+    # Egg, nonveg and unknown values are excluded.
 
+    if vegetarian_only:
         has_menu = exists(
             select(Dish.id).where(
                 Dish.restaurant_id == Restaurant.id
@@ -99,6 +100,24 @@ def search_restaurants(
             has_menu,
             ~has_non_veg_or_egg,
         )
+
+    # VEGETARIAN OPTIONS:
+    # At least one explicitly vegetarian dish must exist.
+    # Mixed-menu restaurants are allowed.
+
+    elif vegetarian_options:
+        has_veg_dish = exists(
+            select(Dish.id).where(
+                Dish.restaurant_id == Restaurant.id,
+                func.lower(
+                    func.trim(
+                        func.coalesce(Dish.veg_type, "")
+                    )
+                ) == "veg",
+            )
+        )
+
+        stmt = stmt.where(has_veg_dish)
 
     rows = db.scalars(
         stmt.order_by(Restaurant.rating.desc())
